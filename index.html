@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>爱心消消乐 | 梦幻消除</title>
+    <style>
+        * {
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: linear-gradient(145deg, #1a472a 0%, #0e2a1a 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Segoe UI', 'Quicksand', system-ui, -apple-system, 'Poppins', sans-serif;
+            margin: 0;
+            padding: 20px;
+        }
+
+        /* 游戏主面板 */
+        .game-container {
+            background: rgba(255, 248, 225, 0.9);
+            border-radius: 72px;
+            padding: 20px 24px 28px 24px;
+            box-shadow: 0 25px 40px rgba(0, 0, 0, 0.5), inset 0 1px 2px rgba(255, 255, 255, 0.6);
+            backdrop-filter: blur(2px);
+        }
+
+        .game-panel {
+            background: #fef3da;
+            border-radius: 56px;
+            padding: 18px 20px 20px 20px;
+            box-shadow: inset 0 2px 6px rgba(98, 68, 34, 0.2), 0 10px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        /* 计分板 — 精致卡片 */
+        .stats-board {
+            background: #fff4e0;
+            border-radius: 48px;
+            padding: 12px 18px;
+            margin-bottom: 24px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px 22px;
+            box-shadow: inset 0 0 0 2px #fff9ef, 0 6px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-item {
+            background: #2d2b26;
+            border-radius: 60px;
+            padding: 6px 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: bold;
+            color: #fae67a;
+            box-shadow: inset 0 1px 0 #5e5b55, 0 3px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        .stat-emoji {
+            font-size: 1.5rem;
+            filter: drop-shadow(0 2px 2px rgba(0,0,0,0.2));
+        }
+
+        .stat-text {
+            font-size: 1rem;
+            letter-spacing: 1px;
+            background: #1f1d19;
+            padding: 4px 12px;
+            border-radius: 40px;
+            font-family: monospace;
+            font-weight: bold;
+        }
+
+        .stat-value {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: #ffd966;
+            min-width: 48px;
+            text-align: center;
+        }
+
+        /* 网格区域 */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            gap: 8px 10px;
+            background-color: #f0dbb4;
+            padding: 20px 18px;
+            border-radius: 48px;
+            margin-bottom: 24px;
+            box-shadow: inset 0 0 0 3px #faf0dd, 0 6px 14px rgba(0, 0, 0, 0.3);
+        }
+
+        /* 可爱卡片样式 */
+        .card {
+            aspect-ratio: 1 / 1;
+            background: radial-gradient(circle at 35% 30%, #fff8e7, #ffe6b3);
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.4rem;
+            cursor: pointer;
+            transition: all 0.1s ease;
+            box-shadow: 0 8px 0 #b97f3a;
+            transform: translateY(-2px);
+            text-shadow: 2px 2px 2px rgba(0, 0, 0, 0.15);
+        }
+
+        .card:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #b97f3a;
+        }
+
+        /* 禁用点击的闪烁 (消除动画时临时禁用) */
+        .grid.disabled .card {
+            pointer-events: none;
+            filter: brightness(0.98);
+        }
+
+        /* 消除动画效果 */
+        .card.pop {
+            animation: popOff 0.18s cubic-bezier(0.34, 1.2, 0.64, 1) forwards;
+        }
+
+        @keyframes popOff {
+            0% {
+                transform: scale(1);
+                opacity: 1;
+            }
+            50% {
+                transform: scale(1.3);
+                opacity: 0.9;
+            }
+            100% {
+                transform: scale(0);
+                opacity: 0;
+            }
+        }
+
+        /* 洗牌动画提示 */
+        .shuffle-toast {
+            position: fixed;
+            bottom: 30%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.75);
+            backdrop-filter: blur(8px);
+            color: #ffecb3;
+            padding: 12px 28px;
+            border-radius: 50px;
+            font-weight: bold;
+            font-size: 1.2rem;
+            letter-spacing: 2px;
+            z-index: 200;
+            border: 1px solid #ffd966;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+            pointer-events: none;
+            animation: fadeOut 1.8s ease forwards;
+        }
+
+        @keyframes fadeOut {
+            0% { opacity: 1; transform: translateX(-50%) scale(1); }
+            70% { opacity: 1; }
+            100% { opacity: 0; transform: translateX(-50%) scale(0.9); visibility: hidden; }
+        }
+
+        /* 重置按钮 */
+        .reset-btn {
+            background: #ffb347;
+            border: none;
+            font-size: 1.3rem;
+            font-weight: bold;
+            padding: 12px 24px;
+            border-radius: 60px;
+            width: 80%;
+            margin: 0 auto;
+            display: block;
+            color: #2d2b1f;
+            cursor: pointer;
+            font-family: inherit;
+            transition: 0.1s linear;
+            box-shadow: 0 6px 0 #9b4a0e;
+            letter-spacing: 2px;
+        }
+
+        .reset-btn:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #9b4a0e;
+        }
+
+        .title {
+            text-align: center;
+            font-size: 1.7rem;
+            font-weight: bold;
+            color: #ffd966;
+            text-shadow: 3px 3px 0 #7a3e1a;
+            margin-top: -8px;
+            margin-bottom: 12px;
+            letter-spacing: 2px;
+        }
+
+        footer {
+            text-align: center;
+            font-size: 0.7rem;
+            margin-top: 12px;
+            color: #b8915c;
+        }
+
+        @media (max-width: 550px) {
+            .grid {
+                gap: 5px;
+            }
+            .card {
+                font-size: 1.6rem;
+            }
+            .stat-emoji {
+                font-size: 1.1rem;
+            }
+            .stat-text {
+                font-size: 0.7rem;
+                padding: 2px 8px;
+            }
+            .stat-value {
+                font-size: 1rem;
+                min-width: 35px;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="game-container">
+    <div class="game-panel">
+        <div class="title">🍬 爱心消消乐 ✨</div>
+        <div class="stats-board" id="statsBoard">
+            <!-- 动态渲染统计面板 -->
+        </div>
+        <div class="grid" id="gameGrid"></div>
+        <button class="reset-btn" id="resetGameBtn">✨ 重新洗牌 ✨</button>
+        <footer>❤️ 点击相邻图标交换，凑齐三个以上同种消除~ 无消除可能时将自动洗牌 🌟</footer>
+    </div>
+</div>
+
+<script>
+    // ---------- 游戏配置 ----------
+    const SYMBOLS = [
+        { id: "orange_heart", name: "橘色爱心", emoji: "🧡", target: 25, count: 0 },
+        { id: "yellow_heart", name: "黄色爱心", emoji: "💛", target: 30, count: 0 },
+        { id: "blue_heart", name: "蓝色爱心", emoji: "💙", target: 12, count: 0 },
+        { id: "pink_heart", name: "粉色爱心", emoji: "🩷", target: 20, count: 0 },
+        { id: "green_heart", name: "绿色爱心", emoji: "💚", target: 20, count: 0 },
+        { id: "clover", name: "绿色五叶草", emoji: "🍀", target: 26, count: 0 }
+    ];
+
+    const symbolMap = new Map();
+    SYMBOLS.forEach((sym, idx) => {
+        symbolMap.set(sym.id, idx);
+    });
+
+    const ROWS = 6;
+    const COLS = 6;
+
+    let board = [];
+    let currentCounts = [];
+    let gameActive = true;
+    let animationLock = false;
+    let achievementTriggered = false;
+
+    const gridContainer = document.getElementById('gameGrid');
+    const statsBoard = document.getElementById('statsBoard');
+    const resetBtn = document.getElementById('resetGameBtn');
+
+    // 辅助提示
+    function showShuffleMessage() {
+        const toast = document.createElement('div');
+        toast.className = 'shuffle-toast';
+        toast.innerText = '🃏 无路可走，自动洗牌 ✨';
+        document.body.appendChild(toast);
+        setTimeout(() => toast.remove(), 1800);
+    }
+
+    // 更新统计板
+    function renderStats() {
+        statsBoard.innerHTML = '';
+        for (let i = 0; i < SYMBOLS.length; i++) {
+            const sym = SYMBOLS[i];
+            const currentVal = currentCounts[i];
+            const targetVal = sym.target;
+            const emojiChar = sym.emoji;
+            const statDiv = document.createElement('div');
+            statDiv.className = 'stat-item';
+            statDiv.innerHTML = `
+                <span class="stat-emoji">${emojiChar}</span>
+                <span class="stat-text">${sym.name === "绿色五叶草" ? "五叶草" : sym.name}</span>
+                <span class="stat-value">${currentVal}/${targetVal}</span>
+            `;
+            statsBoard.appendChild(statDiv);
+        }
+    }
+
+    function addEliminateCount(symbolId, increment = 1) {
+        const idx = symbolMap.get(symbolId);
+        if (idx === undefined) return false;
+        const oldVal = currentCounts[idx];
+        const newVal = oldVal + increment;
+        currentCounts[idx] = Math.min(newVal, SYMBOLS[idx].target);
+        renderStats();
+        return checkAllAchievements();
+    }
+
+    function checkAllAchievements() {
+        if (achievementTriggered) return true;
+        let allMet = true;
+        for (let i = 0; i < SYMBOLS.length; i++) {
+            if (currentCounts[i] < SYMBOLS[i].target) {
+                allMet = false;
+                break;
+            }
+        }
+        if (allMet && !achievementTriggered) {
+            achievementTriggered = true;
+            setTimeout(() => {
+                alert("HAPPY AND2BLE DEBUT");
+            }, 50);
+            return true;
+        }
+        return false;
+    }
+
+    function resetCounters() {
+        for (let i = 0; i < SYMBOLS.length; i++) {
+            currentCounts[i] = 0;
+        }
+        achievementTriggered = false;
+        renderStats();
+    }
+
+    function getRandomSymbolId() {
+        const randIdx = Math.floor(Math.random() * SYMBOLS.length);
+        return SYMBOLS[randIdx].id;
+    }
+
+    // 获取所有需要消除的坐标
+    function getAllMatchesToClear() {
+        const toClear = new Set();
+        for (let r = 0; r < ROWS; r++) {
+            let len = 1;
+            for (let c = 1; c <= COLS; c++) {
+                if (c < COLS && board[r][c] === board[r][c-1]) {
+                    len++;
+                } else {
+                    if (len >= 3) {
+                        for (let i = c - len; i < c; i++) {
+                            toClear.add(`${r},${i}`);
+                        }
+                    }
+                    len = 1;
+                }
+            }
+        }
+        for (let c = 0; c < COLS; c++) {
+            let len = 1;
+            for (let r = 1; r <= ROWS; r++) {
+                if (r < ROWS && board[r][c] === board[r-1][c]) {
+                    len++;
+                } else {
+                    if (len >= 3) {
+                        for (let i = r - len; i < r; i++) {
+                            toClear.add(`${i},${c}`);
+                        }
+                    }
+                    len = 1;
+                }
+            }
+        }
+        return Array.from(toClear).map(coord => {
+            const [row, col] = coord.split(',').map(Number);
+            return { row, col };
+        });
+    }
+
+    // 检测当前棋盘是否存在任意有效交换（交换后能产生消除）
+    function hasAnyValidMove() {
+        // 深拷贝临时测试交换
+        for (let r = 0; r < ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+                // 检查右邻交换
+                if (c + 1 < COLS) {
+                    if (trySwapAndTest(r, c, r, c+1)) return true;
+                }
+                // 检查下邻交换
+                if (r + 1 < ROWS) {
+                    if (trySwapAndTest(r, c, r+1, c)) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // 尝试交换两个格子，测试是否能产生消除 (不改变真实棋盘)
+    function trySwapAndTest(r1,c1, r2,c2) {
+        if (board[r1][c1] === board[r2][c2]) return false; // 相同符号交换不可能产生新消除
+        // 临时交换
+        const temp = board[r1][c1];
+        board[r1][c1] = board[r2][c2];
+        board[r2][c2] = temp;
+        let hasMatch = false;
+        // 简单检查交换后附近是否有三消，只需检查涉及的行列局部即可，但为严谨调用获取所有匹配
+        const matches = getAllMatchesToClear();
+        if (matches.length > 0) hasMatch = true;
+        // 换回来
+        board[r2][c2] = board[r1][c1];
+        board[r1][c1] = temp;
+        return hasMatch;
+    }
+
+    // 智能洗牌: 重新生成随机棋盘，且保证洗牌后至少有一个有效移动
+    async function reshuffleBoard(silent = false) {
+        if (animationLock) return false;
+        animationLock = true;
+        gridContainer.classList.add('disabled');
+        
+        // 生成新棋盘，直到得到一个至少有一个有效移动的棋盘
+        let newBoard = null;
+        let attempts = 0;
+        const maxAttempts = 30;
+        while (attempts < maxAttempts) {
+            newBoard = Array(ROWS).fill().map(() => Array(COLS).fill().map(() => getRandomSymbolId()));
+            // 临时替换测试
+            const oldBoard = board;
+            board = newBoard;
+            const hasMove = hasAnyValidMove();
+            board = oldBoard;
+            if (hasMove) break;
+            attempts++;
+        }
+        if (!newBoard) {
+            // 保底: 最后生成一次
+            newBoard = Array(ROWS).fill().map(() => Array(COLS).fill().map(() => getRandomSymbolId()));
+        }
+        
+        // 应用新棋盘
+        board = newBoard;
+        // 为了防止洗牌后立刻存在天然三消，需要稳定棋盘但不增加计数 (避免凭空消除增加计数器)
+        await stabilizeBoardWithoutCounting();
+        refreshFullUI();
+        
+        if (!silent) showShuffleMessage();
+        
+        animationLock = false;
+        gridContainer.classList.remove('disabled');
+        return true;
+    }
+
+    // 消除+掉落 完整流程 (返回是否消除了任何东西)
+    async function eliminateMatchesAndDrop(updateCounters = true) {
+        let anyCleared = false;
+        while (true) {
+            const matches = getAllMatchesToClear();
+            if (matches.length === 0) break;
+            anyCleared = true;
+
+            const eliminateStats = new Map();
+            for (let match of matches) {
+                const { row, col } = match;
+                const symbolId = board[row][col];
+                eliminateStats.set(symbolId, (eliminateStats.get(symbolId) || 0) + 1);
+                const cellDiv = document.querySelector(`.card[data-row='${row}'][data-col='${col}']`);
+                if (cellDiv && !cellDiv.classList.contains('pop')) {
+                    cellDiv.classList.add('pop');
+                }
+                board[row][col] = null;
+            }
+            if (matches.length > 0) {
+                await new Promise(resolve => setTimeout(resolve, 120));
+            }
+            if (updateCounters) {
+                for (let [symbolId, cnt] of eliminateStats.entries()) {
+                    addEliminateCount(symbolId, cnt);
+                }
+            }
+            // 掉落+补齐
+            for (let c = 0; c < COLS; c++) {
+                const columnValues = [];
+                for (let r = ROWS - 1; r >= 0; r--) {
+                    if (board[r][c] !== null) {
+                        columnValues.push(board[r][c]);
+                    }
+                }
+                while (columnValues.length < ROWS) {
+                    columnValues.push(getRandomSymbolId());
+                }
+                columnValues.reverse();
+                for (let r = 0; r < ROWS; r++) {
+                    board[r][c] = columnValues[r];
+                }
+            }
+            renderBoardUI();
+        }
+        return anyCleared;
+    }
+
+    // 稳定棋盘，消除初始匹配但不增加计数 (用于初始化及洗牌后)
+    async function stabilizeBoardWithoutCounting() {
+        let changed = true;
+        while (changed) {
+            const matches = getAllMatchesToClear();
+            if (matches.length === 0) break;
+            for (let match of matches) {
+                const { row, col } = match;
+                board[row][col] = null;
+            }
+            for (let c = 0; c < COLS; c++) {
+                const columnValues = [];
+                for (let r = ROWS - 1; r >= 0; r--) {
+                    if (board[r][c] !== null) {
+                        columnValues.push(board[r][c]);
+                    }
+                }
+                while (columnValues.length < ROWS) {
+                    columnValues.push(getRandomSymbolId());
+                }
+                columnValues.reverse();
+                for (let r = 0; r < ROWS; r++) {
+                    board[r][c] = columnValues[r];
+                }
+            }
+        }
+    }
+
+    function renderBoardUI() {
+        for (let i = 0; i < ROWS; i++) {
+            for (let j = 0; j < COLS; j++) {
+                const symbolId = board[i][j];
+                const symbol = SYMBOLS.find(s => s.id === symbolId);
+                const emojiChar = symbol ? symbol.emoji : "❓";
+                const cell = document.querySelector(`.card[data-row='${i}'][data-col='${j}']`);
+                if (cell) {
+                    cell.textContent = emojiChar;
+                    cell.classList.remove('pop');
+                }
+            }
+        }
+    }
+
+    function buildGridDOM() {
+        gridContainer.innerHTML = '';
+        for (let i = 0; i < ROWS; i++) {
+            for (let j = 0; j < COLS; j++) {
+                const symbolId = board[i][j];
+                const symbol = SYMBOLS.find(s => s.id === symbolId);
+                const emojiChar = symbol ? symbol.emoji : "❤️";
+                const cardDiv = document.createElement('div');
+                cardDiv.className = 'card';
+                cardDiv.setAttribute('data-row', i);
+                cardDiv.setAttribute('data-col', j);
+                cardDiv.textContent = emojiChar;
+                gridContainer.appendChild(cardDiv);
+            }
+        }
+    }
+
+    function refreshFullUI() {
+        buildGridDOM();
+        renderStats();
+    }
+
+    function swapCells(r1,c1, r2,c2) {
+        if (r1<0 || r1>=ROWS || c1<0 || c1>=COLS || r2<0 || r2>=ROWS || c2<0 || c2>=COLS) return false;
+        const temp = board[r1][c1];
+        board[r1][c1] = board[r2][c2];
+        board[r2][c2] = temp;
+        return true;
+    }
+
+    let selectedRow = null, selectedCol = null;
+
+    function highlightCell(row, col, highlight) {
+        const cell = document.querySelector(`.card[data-row='${row}'][data-col='${col}']`);
+        if (cell) {
+            if (highlight) {
+                cell.style.boxShadow = "0 0 0 3px #ffdd77, 0 8px 0 #b97f3a";
+                cell.style.transform = "translateY(-2px) scale(1.02)";
+            } else {
+                cell.style.boxShadow = "";
+                cell.style.transform = "";
+            }
+        }
+    }
+
+    function clearHighlight() {
+        document.querySelectorAll('.card').forEach(card => {
+            card.style.boxShadow = "";
+            card.style.transform = "";
+        });
+    }
+
+    // 核心交换+消除后，检查是否存在有效移动，若无则自动洗牌
+    async function afterMoveCheckAndReshuffle() {
+        if (animationLock) return;
+        // 等待微顿让UI稳定
+        await new Promise(r => setTimeout(r, 80));
+        const hasMove = hasAnyValidMove();
+        if (!hasMove && !achievementTriggered) {
+            // 游戏并未结束但是无路可走 → 自动洗牌
+            await reshuffleBoard(true);
+            // 洗牌后还要再检查一遍棋盘稳定和可能存在的消除链？reshuffleBoard里已经稳定了
+            // 洗牌后重新渲染
+            refreshFullUI();
+        }
+    }
+
+    async function handleCardClick(row, col) {
+        if (animationLock || !gameActive) return;
+        if (selectedRow === null) {
+            clearHighlight();
+            selectedRow = row;
+            selectedCol = col;
+            highlightCell(row, col, true);
+            return;
+        }
+
+        const firstRow = selectedRow, firstCol = selectedCol;
+        const isAdjacent = (Math.abs(firstRow - row) + Math.abs(firstCol - col)) === 1;
+        if (!isAdjacent) {
+            clearHighlight();
+            selectedRow = row;
+            selectedCol = col;
+            highlightCell(row, col, true);
+            return;
+        }
+
+        clearHighlight();
+        animationLock = true;
+        gridContainer.classList.add('disabled');
+
+        // 执行交换
+        swapCells(firstRow, firstCol, row, col);
+        refreshFullUI();
+
+        const matches = getAllMatchesToClear();
+        let hasMatch = matches.length > 0;
+
+        if (hasMatch) {
+            await eliminateMatchesAndDrop(true);
+            refreshFullUI();
+        } else {
+            // 无效交换，换回来
+            swapCells(firstRow, firstCol, row, col);
+            refreshFullUI();
+        }
+
+        animationLock = false;
+        gridContainer.classList.remove('disabled');
+        selectedRow = null;
+        selectedCol = null;
+
+        // 关键: 每次有效操作（包括无效交换不触发洗牌，无效交换后棋盘没变，但也要洗牌检查？仅当无有效移动触发洗牌）
+        // 有效交换消除后或者无效交换后棋盘无变化，都需要检测是否有路可走。避免死锁。
+        await afterMoveCheckAndReshuffle();
+    }
+
+    // 重置游戏 (重置计数&棋盘)
+    async function resetGame() {
+        if (animationLock) return;
+        animationLock = true;
+        gridContainer.classList.add('disabled');
+        resetCounters();
+        // 生成全新棋盘
+        board = Array(ROWS).fill().map(() => Array(COLS).fill().map(() => getRandomSymbolId()));
+        await stabilizeBoardWithoutCounting();
+        // 保证重置后的棋盘至少有一个有效移动，否则自动洗一次
+        if (!hasAnyValidMove()) {
+            await reshuffleBoard(true);
+        } else {
+            refreshFullUI();
+        }
+        selectedRow = null;
+        selectedCol = null;
+        clearHighlight();
+        animationLock = false;
+        gridContainer.classList.remove('disabled');
+    }
+
+    function bindEvents() {
+        gridContainer.addEventListener('click', (e) => {
+            let target = e.target.closest('.card');
+            if (!target) return;
+            if (animationLock) return;
+            const row = parseInt(target.getAttribute('data-row'));
+            const col = parseInt(target.getAttribute('data-col'));
+            if (isNaN(row) || isNaN(col)) return;
+            handleCardClick(row, col);
+        });
+        resetBtn.addEventListener('click', () => {
+            resetGame();
+        });
+    }
+
+    async function initGame() {
+        resetCounters();
+        board = Array(ROWS).fill().map(() => Array(COLS).fill().map(() => getRandomSymbolId()));
+        await stabilizeBoardWithoutCounting();
+        if (!hasAnyValidMove()) {
+            await reshuffleBoard(true);
+        } else {
+            refreshFullUI();
+        }
+        bindEvents();
+        animationLock = false;
+        gameActive = true;
+    }
+
+    initGame();
+</script>
+</body>
+</html>
